@@ -20,7 +20,7 @@ from awslabs.ccapi_mcp_server.errors import ClientError, handle_aws_api_error
 from typing import Dict, List, Optional
 
 
-async def create_template(
+def create_template(
     template_name: Optional[str] = None,
     resources: Optional[List[Dict[str, str]]] = None,
     output_format: str = 'YAML',
@@ -68,17 +68,17 @@ async def create_template(
 
     # Case 1: Check status or retrieve template for an existing template generation process
     if template_id:
-        return await _handle_existing_template(
+        return _handle_existing_template(
             cfn_client, template_id, save_to_file, output_format
         )
 
     # Case 2: Start a new template generation process
-    return await _start_template_generation(
+    return _start_template_generation(
         cfn_client, template_name, resources, deletion_policy, update_replace_policy
     )
 
 
-async def _start_template_generation(
+def _start_template_generation(
     cfn_client,
     template_name: str | None,
     resources: Optional[List[Dict[str, str]]],
@@ -135,7 +135,7 @@ async def _start_template_generation(
         raise handle_aws_api_error(e)
 
 
-async def _handle_existing_template(
+def _handle_existing_template(
     cfn_client, template_id: str, save_to_file: Optional[str], output_format: str = 'YAML'
 ) -> Dict:
     """Handle an existing template generation process - check status or retrieve template.

@@ -29,9 +29,9 @@ FUZZY_MATCH_THRESHOLD = 30  # Minimum similarity score for fuzzy matching
 HIGH_CONFIDENCE_MATCH_THRESHOLD = 85  # High confidence threshold for exact fuzzy matches
 
 
-async def execute_audit_api(input_obj: Dict[str, Any], region: str, banner: str) -> str:
+def execute_audit_api(input_obj: Dict[str, Any], region: str, banner: str) -> str:
     """Execute the Application Signals audit API call with the given input object."""
-    from .aws_clients import applicationsignals_client
+    from aws_clients import applicationsignals_client
 
     # File log path
     desired_log_path = os.environ.get('AUDITOR_LOG_PATH', tempfile.gettempdir())
@@ -308,7 +308,7 @@ def _fetch_instrumented_services_with_pagination(
         filtering_stats contains: {'total_services': int, 'instrumented_services': int, 'filtered_out': int}
     """
     if applicationsignals_client is None:
-        from .aws_clients import applicationsignals_client
+        from aws_clients import applicationsignals_client
 
     all_service_names = []
     filtering_stats = {'total_services': 0, 'instrumented_services': 0, 'filtered_out': 0}
@@ -452,10 +452,10 @@ def expand_service_wildcard_patterns(
         Tuple of (expanded_targets, next_token, all_service_names, filtering_stats)
         filtering_stats contains: {'total_services': int, 'instrumented_services': int, 'filtered_out': int}
     """
-    from .utils import calculate_name_similarity
+    from utils import calculate_name_similarity
 
     if applicationsignals_client is None:
-        from .aws_clients import applicationsignals_client
+        from aws_clients import applicationsignals_client
 
     expanded_targets = []
     service_patterns = []
@@ -624,7 +624,7 @@ def expand_slo_wildcard_patterns(
         Tuple of (expanded_targets, next_token, slo_names_in_batch)
     """
     if applicationsignals_client is None:
-        from .aws_clients import applicationsignals_client
+        from aws_clients import applicationsignals_client
 
     expanded_targets = []
     wildcard_patterns = []
@@ -734,7 +734,7 @@ def expand_service_operation_wildcard_patterns(
         filtering_stats contains: {'total_services': int, 'instrumented_services': int, 'filtered_out': int}
     """
     if applicationsignals_client is None:
-        from .aws_clients import applicationsignals_client
+        from aws_clients import applicationsignals_client
 
     expanded_targets = []
     wildcard_patterns = []

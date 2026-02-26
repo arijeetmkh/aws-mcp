@@ -253,7 +253,7 @@ def _explain_security_scan(scan_data: dict) -> str:
     return explanation
 
 
-async def explain_impl(request: ExplainRequest, workflow_store: dict) -> dict:
+def explain_impl(request: ExplainRequest, workflow_store: dict) -> dict:
     """MANDATORY: Explain any data in clear, human-readable format implementation."""
     explained_token = None
     explanation_content = None

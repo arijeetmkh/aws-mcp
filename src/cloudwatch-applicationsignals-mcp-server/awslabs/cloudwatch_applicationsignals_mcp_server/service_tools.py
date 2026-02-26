@@ -14,7 +14,7 @@
 
 """CloudWatch Application Signals MCP Server - Service-related tools."""
 
-from .aws_clients import applicationsignals_client, cloudwatch_client
+from aws_clients import applicationsignals_client, cloudwatch_client
 from botocore.exceptions import ClientError
 from datetime import datetime, timedelta, timezone
 from loguru import logger
@@ -22,7 +22,7 @@ from pydantic import Field
 from time import perf_counter as timer
 
 
-async def list_monitored_services() -> str:
+def list_monitored_services() -> str:
     """OPTIONAL TOOL for service discovery - audit_services() can automatically discover services using wildcard patterns.
 
     **IMPORTANT: For service auditing and operation analysis, use audit_services() as the PRIMARY tool instead.**
@@ -122,7 +122,7 @@ async def list_monitored_services() -> str:
         return f'Error: {str(e)}'
 
 
-async def get_service_detail(
+def get_service_detail(
     service_name: str = Field(
         ..., description='Name of the service to get details for (case-sensitive)'
     ),
@@ -252,7 +252,7 @@ async def get_service_detail(
         return f'Error: {str(e)}'
 
 
-async def query_service_metrics(
+def query_service_metrics(
     service_name: str = Field(
         ..., description='Name of the service to get metrics for (case-sensitive)'
     ),
@@ -458,7 +458,7 @@ async def query_service_metrics(
         return f'Error: {str(e)}'
 
 
-async def list_service_operations(
+def list_service_operations(
     service_name: str = Field(
         ..., description='Name of the service to list operations for (case-sensitive)'
     ),

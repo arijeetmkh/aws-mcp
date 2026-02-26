@@ -18,7 +18,7 @@ from loguru import logger
 from pathlib import Path
 
 
-async def get_enablement_guide(
+def get_enablement_guide(
     service_platform: str,
     service_language: str,
     iac_directory: str,

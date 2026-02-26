@@ -21,7 +21,7 @@ import os
 import re
 import tempfile
 import zipfile
-from .aws_clients import (
+from aws_clients import (
     lambda_client,
     logs_client,
     synthetics_client,
@@ -896,7 +896,7 @@ async def get_canary_metrics_and_service_insights(canary_name: str, region: str)
 
     try:
         # Use execute_audit_api for canary analysis
-        from .audit_utils import execute_audit_api
+        from audit_utils import execute_audit_api
 
         audit_input = {
             'StartTime': int(time.time()) - 900,

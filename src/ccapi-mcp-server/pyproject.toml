@@ -11,6 +11,7 @@ dependencies = [
     "boto3>=1.34.0",
     "botocore>=1.34.0",
     "checkov>=3.0.0",
+    "fastmcp>=3.0.0rc1",
 ]
 license = {text = "Apache-2.0"}
 license-files = ["LICENSE", "NOTICE" ]

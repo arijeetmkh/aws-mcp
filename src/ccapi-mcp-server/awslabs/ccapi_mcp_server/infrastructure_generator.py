@@ -22,7 +22,7 @@ from awslabs.ccapi_mcp_server.schema_manager import schema_manager
 from typing import Dict, List
 
 
-async def generate_infrastructure_code(
+def generate_infrastructure_code(
     resource_type: str,
     properties: Dict = {},
     identifier: str = '',
@@ -39,7 +39,7 @@ async def generate_infrastructure_code(
 
     # Validate the resource type against the schema
     sm = schema_manager()
-    schema = await sm.get_schema(resource_type, region)
+    schema = sm.get_schema(resource_type, region)
 
     # Check if resource supports tagging
     supports_tagging = 'Tags' in schema.get('properties', {})

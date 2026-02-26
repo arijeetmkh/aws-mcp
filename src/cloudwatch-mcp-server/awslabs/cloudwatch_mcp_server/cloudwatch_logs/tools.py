@@ -33,10 +33,13 @@ from awslabs.cloudwatch_mcp_server.common import (
     remove_null_values,
 )
 from loguru import logger
-from mcp.server.fastmcp import Context
+from fastmcp import Context
 from pydantic import Field
 from timeit import default_timer as timer
 from typing import Annotated, Dict, List, Literal, Optional
+
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 
 class CloudWatchLogsTools:
@@ -125,7 +128,7 @@ class CloudWatchLogsTools:
             ],
         }
 
-    async def _poll_for_query_completion(
+    def _poll_for_query_completion(
         self, logs_client, query_id: str, max_timeout: int, ctx: Context
     ) -> Dict:
         """Poll for query completion within the specified timeout.
@@ -165,7 +168,7 @@ class CloudWatchLogsTools:
 
             except Exception as e:
                 logger.error(f'Error polling for query {query_id} completion: {str(e)}')
-                await ctx.error(f'Error during query polling: {str(e)}')
+                # ctx.error(f'Error during query polling: {str(e)}')
                 return {
                     'queryId': query_id,
                     'status': 'Error',
@@ -173,11 +176,11 @@ class CloudWatchLogsTools:
                     'results': [],
                 }
 
-            await asyncio.sleep(1)
+            time.sleep(1)
 
         msg = f'Query {query_id} did not complete within {max_timeout} seconds. Use get_logs_insight_query_results with the returned queryId to try again to retrieve query results.'
         logger.warning(msg)
-        await ctx.warning(msg)
+        # ctx.warning(msg)
         return {
             'queryId': query_id,
             'status': 'Polling Timeout',
@@ -202,7 +205,7 @@ class CloudWatchLogsTools:
         # Register cancel_logs_insight_query tool
         mcp.tool(name='cancel_logs_insight_query')(self.cancel_logs_insight_query)
 
-    async def describe_log_groups(
+    def describe_log_groups(
         self,
         ctx: Context,
         account_identifiers: Annotated[
@@ -337,10 +340,10 @@ class CloudWatchLogsTools:
 
         except Exception as e:
             logger.error(f'Error in describe_log_groups_tool: {str(e)}')
-            await ctx.error(f'Error in describing log groups: {str(e)}')
+            # ctx.error(f'Error in describing log groups: {str(e)}')
             raise
 
-    async def analyze_log_group(
+    def analyze_log_group(
         self,
         ctx: Context,
         log_group_arn: str = Field(
@@ -417,7 +420,7 @@ class CloudWatchLogsTools:
         # Create logs client for the specified region
         logs_client = get_aws_client('logs', region, profile_name)
 
-        async def get_applicable_anomalies() -> LogAnomalyResults:
+        def get_applicable_anomalies() -> LogAnomalyResults:
             detectors: List[LogAnomalyDetector] = []
             paginator = logs_client.get_paginator('list_log_anomaly_detectors')
             for page in paginator.paginate(filterLogGroupArn=log_group_arn):
@@ -455,10 +458,11 @@ class CloudWatchLogsTools:
             # Convert input times to timestamps for comparison
             # 1. Get anomaly detectors for this log group
 
-            log_anomaly_results, pattern_query_result, error_pattern_result = await asyncio.gather(
-                get_applicable_anomalies(),
-                self.execute_log_insights_query(
-                    ctx,
+            with ThreadPoolExecutor() as executor:
+                future_anomalies = executor.submit(get_applicable_anomalies)
+                future_patterns = executor.submit(
+                    self.execute_log_insights_query,
+                    ctx=ctx,
                     log_group_names=None,
                     log_group_identifiers=[log_group_arn],
                     start_time=start_time,
@@ -467,9 +471,10 @@ class CloudWatchLogsTools:
                     limit=5,
                     max_timeout=30,
                     region=region,
-                ),
-                self.execute_log_insights_query(
-                    ctx,
+                )
+                future_errors = executor.submit(
+                    self.execute_log_insights_query,
+                    ctx=ctx,
                     log_group_names=None,
                     log_group_identifiers=[log_group_arn],
                     start_time=start_time,
@@ -478,8 +483,11 @@ class CloudWatchLogsTools:
                     limit=5,
                     max_timeout=30,
                     region=region,
-                ),
-            )
+                )
+
+                log_anomaly_results = future_anomalies.result()
+                pattern_query_result = future_patterns.result()
+                error_pattern_result = future_errors.result()
 
             clean_up_pattern(pattern_query_result.get('results', []))
             clean_up_pattern(error_pattern_result.get('results', []))
@@ -492,26 +500,12 @@ class CloudWatchLogsTools:
 
         except Exception as e:
             logger.error(f'Error in analyze_log_group_tool: {str(e)}')
-            await ctx.error(f'Error analyzing log group: {str(e)}')
+            # ctx.error(f'Error analyzing log group: {str(e)}')
             raise
 
-    async def execute_log_insights_query(
+    def execute_log_insights_query(
         self,
         ctx: Context,
-        log_group_names: Annotated[
-            List[str] | None,
-            Field(
-                max_length=50,
-                description='The list of up to 50 log group names to be queried. CRITICAL: Exactly one of [log_group_names, log_group_identifiers] should be non-null.',
-            ),
-        ] = None,
-        log_group_identifiers: Annotated[
-            List[str] | None,
-            Field(
-                max_length=50,
-                description="The list of up to 50 logGroupIdentifiers to query. You can specify them by the log group name or ARN. If a log group that you're querying is in a source account and you're using a monitoring account, you must use the ARN. CRITICAL: Exactly one of [log_group_names, log_group_identifiers] should be non-null.",
-            ),
-        ] = None,
         start_time: str = Field(
             ...,
             description=(
@@ -528,6 +522,20 @@ class CloudWatchLogsTools:
             ...,
             description='The query string in the Cloudwatch Log Insights Query Language. See https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html.',
         ),
+        log_group_names: Annotated[
+            List[str] | None,
+            Field(
+                max_length=50,
+                description='The list of up to 50 log group names to be queried. CRITICAL: Exactly one of [log_group_names, log_group_identifiers] should be non-null.',
+            ),
+        ] = None,
+        log_group_identifiers: Annotated[
+            List[str] | None,
+            Field(
+                max_length=50,
+                description="The list of up to 50 logGroupIdentifiers to query. You can specify them by the log group name or ARN. If a log group that you're querying is in a source account and you're using a monitoring account, you must use the ARN. CRITICAL: Exactly one of [log_group_names, log_group_identifiers] should be non-null.",
+            ),
+        ] = None,
         limit: Annotated[
             int | None,
             Field(
@@ -595,12 +603,12 @@ class CloudWatchLogsTools:
             logger.info(f'Started query with ID: {query_id}')
 
             # Poll for completion
-            return await self._poll_for_query_completion(logs_client, query_id, max_timeout, ctx)
+            return self._poll_for_query_completion(logs_client, query_id, max_timeout, ctx)
 
         except Exception as e:
             logger.error(f'Error in execute_log_insights_query_tool: {str(e)}')
             error_msg = f'Error executing CloudWatch Logs Insights query: {str(e)}'
-            await ctx.error(error_msg)
+            # ctx.error(error_msg)
 
             # Instead of raising, return a consistent error result
             return {
@@ -610,7 +618,7 @@ class CloudWatchLogsTools:
                 'results': [],
             }
 
-    async def get_logs_insight_query_results(
+    def get_logs_insight_query_results(
         self,
         ctx: Context,
         query_id: str = Field(
@@ -662,7 +670,7 @@ class CloudWatchLogsTools:
         except Exception as e:
             logger.error(f'Error in get_query_results_tool: {str(e)}')
             error_msg = f'Error retrieving CloudWatch Logs Insights query results: {str(e)}'
-            await ctx.error(error_msg)
+            # ctx.error(error_msg)
 
             # Return consistent error structure instead of raising
             return {
@@ -672,7 +680,7 @@ class CloudWatchLogsTools:
                 'results': [],
             }
 
-    async def cancel_logs_insight_query(
+    def cancel_logs_insight_query(
         self,
         ctx: Context,
         query_id: str = Field(
@@ -709,5 +717,5 @@ class CloudWatchLogsTools:
             return LogsQueryCancelResult.model_validate(response)
         except Exception as e:
             logger.error(f'Error in cancel_query_tool: {str(e)}')
-            await ctx.error(f'Error cancelling CloudWatch Logs Insights query: {str(e)}')
+            # ctx.error(f'Error cancelling CloudWatch Logs Insights query: {str(e)}')
             raise

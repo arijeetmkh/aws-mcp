@@ -24,7 +24,7 @@ from awslabs.ccapi_mcp_server.infrastructure_generator import (
 from awslabs.ccapi_mcp_server.models.models import GenerateInfrastructureCodeRequest
 
 
-async def generate_infrastructure_code_impl_wrapper(
+def generate_infrastructure_code_impl_wrapper(
     request: GenerateInfrastructureCodeRequest, workflow_store: dict
 ) -> dict:
     """Generate infrastructure code before resource creation or update implementation."""
@@ -42,7 +42,7 @@ async def generate_infrastructure_code_impl_wrapper(
         environment_variables = env_data.get('environment_variables', {})
 
     # Generate infrastructure code using the existing implementation
-    result = await generate_infrastructure_code_impl(
+    result = generate_infrastructure_code_impl(
         resource_type=request.resource_type,
         properties=request.properties,
         identifier=request.identifier,

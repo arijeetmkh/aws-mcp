@@ -31,7 +31,8 @@ from awslabs.cost_explorer_mcp_server.metadata_handler import (
 )
 from awslabs.cost_explorer_mcp_server.utility_handler import get_today_date
 from loguru import logger
-from mcp.server.fastmcp import FastMCP
+# from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 
 # Configure Loguru logging
@@ -71,22 +72,27 @@ SERVER_INSTRUCTIONS = """
 """
 
 # Create FastMCP server with instructions
-app = FastMCP(name='Cost Explorer MCP Server', instructions=SERVER_INSTRUCTIONS)
+mcp = FastMCP(
+    name='Cost Explorer MCP Server',
+    instructions=SERVER_INSTRUCTIONS
+)
 
 # Register all tools with the app
-app.tool('get_today_date')(get_today_date)
-app.tool('get_dimension_values')(get_dimension_values)
-app.tool('get_tag_values')(get_tag_values)
-app.tool('get_cost_forecast')(get_cost_forecast)
-app.tool('get_cost_and_usage_comparisons')(get_cost_and_usage_comparisons)
-app.tool('get_cost_comparison_drivers')(get_cost_comparison_drivers)
-app.tool('get_cost_and_usage')(get_cost_and_usage)
+mcp.tool('get_today_date')(get_today_date)
+mcp.tool('get_dimension_values')(get_dimension_values)
+mcp.tool('get_tag_values')(get_tag_values)
+mcp.tool('get_cost_forecast')(get_cost_forecast)
+mcp.tool('get_cost_and_usage_comparisons')(get_cost_and_usage_comparisons)
+mcp.tool('get_cost_comparison_drivers')(get_cost_comparison_drivers)
+mcp.tool('get_cost_and_usage')(get_cost_and_usage)
 
 
 def main():
     """Run the MCP server with CLI argument support."""
-    app.run()
+    mcp.run(transport='streamable-http', host='0.0.0.0', port=8001 if os.environ.get("LOCAL_DEV") == "1" else 8000, stateless_http=True)
 
 
 if __name__ == '__main__':
+    logger.info('Starting awslabs cost explorer MCP Server...')
     main()
+    

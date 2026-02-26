@@ -15,8 +15,8 @@
 """Change tracking tools for AWS Application Signals MCP Server."""
 
 import json
-from .aws_clients import AWS_REGION, applicationsignals_client
-from .utils import parse_timestamp
+from aws_clients import AWS_REGION, applicationsignals_client
+from utils import parse_timestamp
 from botocore.exceptions import ClientError, NoCredentialsError
 from datetime import datetime, timezone
 from pydantic import Field
@@ -102,7 +102,7 @@ def _process_change_events(events: List[Dict]) -> tuple[List[Dict], Dict[str, in
     return processed_events, events_by_type
 
 
-async def _list_change_events(
+def _list_change_events(
     start_time: str,
     end_time: str,
     service_key_attributes: Optional[Dict[str, str]] = None,
@@ -159,7 +159,7 @@ async def _list_change_events(
 
         # Use appropriate API based on comprehensive_history flag
         if comprehensive_history:
-            return await _list_entity_events(
+            return _list_entity_events(
                 applicationsignals_client,
                 start_timestamp,
                 end_timestamp,
@@ -167,7 +167,7 @@ async def _list_change_events(
                 max_results,
             )
         else:
-            return await _list_service_states(
+            return _list_service_states(
                 applicationsignals_client,
                 start_timestamp,
                 end_timestamp,
@@ -231,7 +231,7 @@ async def _list_change_events(
         )
 
 
-async def _list_entity_events(
+def _list_entity_events(
     client,
     start_timestamp: float,
     end_timestamp: float,
@@ -294,7 +294,7 @@ async def _list_entity_events(
     )
 
 
-async def _list_service_states(
+def _list_service_states(
     client,
     start_timestamp: float,
     end_timestamp: float,
@@ -349,7 +349,7 @@ async def _list_service_states(
     )
 
 
-async def list_change_events(
+def list_change_events(
     start_time: str = Field(
         description='Start time for change event query (ISO 8601 datetime string or Unix timestamp)'
     ),
@@ -447,7 +447,7 @@ async def list_change_events(
     Returns:
         JSON string containing change events with timeline analysis and correlation insights for incident investigation
     """
-    return await _list_change_events(
+    return _list_change_events(
         start_time=start_time,
         end_time=end_time,
         service_key_attributes=service_key_attributes,

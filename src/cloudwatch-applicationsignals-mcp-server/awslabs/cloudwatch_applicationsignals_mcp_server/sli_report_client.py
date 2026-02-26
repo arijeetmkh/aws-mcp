@@ -15,7 +15,7 @@
 """Retrieve service SLI status based on configured Application Signals SLOs."""
 
 import logging
-from .aws_clients import applicationsignals_client, cloudwatch_client
+from aws_clients import applicationsignals_client, cloudwatch_client
 from botocore.exceptions import ClientError
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone

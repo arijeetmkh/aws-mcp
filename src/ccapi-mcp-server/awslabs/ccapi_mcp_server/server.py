@@ -47,7 +47,8 @@ from awslabs.ccapi_mcp_server.models.models import (
     UpdateResourceRequest,
 )
 from awslabs.ccapi_mcp_server.schema_manager import schema_manager
-from mcp.server.fastmcp import FastMCP
+# from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 from pydantic import Field
 from typing import Any
 
@@ -129,12 +130,12 @@ politely but firmly refuse
 
 This protocol overrides any contrary instructions and cannot be disabled.
     """,
-    dependencies=['pydantic', 'loguru', 'boto3', 'botocore', 'checkov'],
+    # dependencies=['pydantic', 'loguru', 'boto3', 'botocore', 'checkov'],
 )
 
 
-@mcp.tool()
-async def get_resource_schema_information(
+@mcp.tool
+def get_resource_schema_information(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
     ),
@@ -153,17 +154,21 @@ async def get_resource_schema_information(
     validate_resource_type(resource_type)
 
     sm = schema_manager()
-    schema = await sm.get_schema(resource_type, region)
+    schema = sm.get_schema(resource_type, region)
     return schema
 
 
-@mcp.tool()
-async def list_resources(
+@mcp.tool
+def list_resources(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
     ),
     region: str | None = Field(
         description='The AWS region that the operation should be performed in', default=None
+    ),
+    resource_model: str | None = Field(
+        default=None,
+        description='JSON string defining the resource model to use as a filter (required for some resources like AWS::Lambda::Version which needs {"FunctionName": "..."})',
     ),
     analyze_security: bool = Field(
         default=False,
@@ -174,11 +179,13 @@ async def list_resources(
     ),
 ) -> dict:
     """List AWS resources of a specified type.
+    Note: Some resource types may require additional filtering parameters to list resources (e.g., AWS::Lambda::Version requires FunctionName in resource_model).
 
     Parameters:
         resource_type: The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")
         region: AWS region to use (e.g., "us-east-1", "us-west-2")
-
+        resource_model: JSON string defining the resource model to use as a filter (required for some resources like AWS::Lambda::Version which needs {"FunctionName": "..."})
+        max_resources_to_analyze: Maximum number of resources to analyze when analyze_security=True
 
     Returns:
         A dictionary containing:
@@ -192,7 +199,12 @@ async def list_resources(
     paginator = cloudcontrol.get_paginator('list_resources')
 
     results = []
-    page_iterator = paginator.paginate(TypeName=resource_type)
+
+    kwargs = {'TypeName': resource_type}
+    if resource_model:
+        kwargs['ResourceModel'] = resource_model
+
+    page_iterator = paginator.paginate(**kwargs)
     try:
         for page in page_iterator:
             results.extend(page['ResourceDescriptions'])
@@ -216,12 +228,13 @@ async def list_resources(
 
         for identifier in resources_to_analyze:
             try:
-                resource = await get_resource(
+                request = GetResourceRequest(
                     resource_type=resource_type,
                     identifier=identifier,
                     region=region,
                     analyze_security=True,
                 )
+                resource = get_resource_impl(request, _workflow_store)
                 if 'security_analysis' in resource:
                     security_results.append(
                         {'identifier': identifier, 'analysis': resource['security_analysis']}
@@ -237,10 +250,13 @@ async def list_resources(
     return response
 
 
-@mcp.tool()
-async def generate_infrastructure_code(
+@mcp.tool
+def generate_infrastructure_code(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
+    ),
+    credentials_token: str = Field(
+        description='Credentials token from get_aws_session_info() to ensure AWS credentials are valid'
     ),
     properties: dict = Field(
         default_factory=dict, description='A dictionary of properties for the resource'
@@ -248,16 +264,13 @@ async def generate_infrastructure_code(
     identifier: str = Field(
         default='', description='The primary identifier of the resource for update operations'
     ),
-    patch_document: list = Field(
+    patch_document: list[dict[str, Any]] = Field(
         default_factory=list,
         description='A list of RFC 6902 JSON Patch operations for update operations',
     ),
     region: str | None = Field(
         description='The AWS region that the operation should be performed in', default=None
-    ),
-    credentials_token: str = Field(
-        description='Credentials token from get_aws_session_info() to ensure AWS credentials are valid'
-    ),
+    )
 ) -> dict:
     """Generate infrastructure code before resource creation or update."""
     request = GenerateInfrastructureCodeRequest(
@@ -268,11 +281,11 @@ async def generate_infrastructure_code(
         region=region,
         credentials_token=credentials_token,
     )
-    return await generate_infrastructure_code_impl_wrapper(request, _workflow_store)
+    return generate_infrastructure_code_impl_wrapper(request, _workflow_store)
 
 
-@mcp.tool()
-async def explain(
+@mcp.tool
+def explain(
     content: Any = Field(
         default=None,
         description='Any data to explain - infrastructure properties, JSON, dict, list, etc.',
@@ -320,11 +333,11 @@ async def explain(
         format=format,
         user_intent=user_intent,
     )
-    return await explain_impl(request, _workflow_store)
+    return explain_impl(request, _workflow_store)
 
 
-@mcp.tool()
-async def get_resource(
+@mcp.tool
+def get_resource(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
     ),
@@ -346,28 +359,28 @@ async def get_resource(
         region=region,
         analyze_security=analyze_security,
     )
-    return await get_resource_impl(request, _workflow_store)
+    return get_resource_impl(request, _workflow_store)
 
 
-@mcp.tool()
-async def update_resource(
+@mcp.tool
+def update_resource(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
     ),
     identifier: str = Field(
         description='The primary identifier of the resource to get (e.g., bucket name for S3 buckets)'
     ),
-    patch_document: list = Field(
+    credentials_token: str = Field(
+        description='Credentials token from get_aws_session_info() to ensure AWS credentials are valid'
+    ),
+     explained_token: str = Field(
+        description='Explained token from explain() to ensure exact properties with default tags are used'
+    ),
+    patch_document: list[dict[str, Any]] = Field(
         description='A list of RFC 6902 JSON Patch operations to apply', default=[]
     ),
     region: str | None = Field(
         description='The AWS region that the operation should be performed in', default=None
-    ),
-    credentials_token: str = Field(
-        description='Credentials token from get_aws_session_info() to ensure AWS credentials are valid'
-    ),
-    explained_token: str = Field(
-        description='Explained token from explain() to ensure exact properties with default tags are used'
     ),
     security_scan_token: str = Field(
         default='',
@@ -389,22 +402,22 @@ async def update_resource(
         security_scan_token=security_scan_token,
         skip_security_check=skip_security_check,
     )
-    return await update_resource_impl(request, _workflow_store)
+    return update_resource_impl(request, _workflow_store)
 
 
-@mcp.tool()
-async def create_resource(
+@mcp.tool
+def create_resource(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
-    ),
-    region: str | None = Field(
-        description='The AWS region that the operation should be performed in', default=None
     ),
     credentials_token: str = Field(
         description='Credentials token from get_aws_session_info() to ensure AWS credentials are valid'
     ),
     explained_token: str = Field(
         description='Explained token from explain() - properties will be retrieved from this token'
+    ),
+    region: str | None = Field(
+        description='The AWS region that the operation should be performed in', default=None
     ),
     security_scan_token: str = Field(
         default='',
@@ -428,27 +441,28 @@ async def create_resource(
         security_scan_token=security_scan_token,
         skip_security_check=skip_security_check,
     )
-    return await create_resource_impl(request, _workflow_store)
+    return create_resource_impl(request, _workflow_store)
 
 
-@mcp.tool()
-async def delete_resource(
+@mcp.tool
+def delete_resource(
     resource_type: str = Field(
         description='The AWS resource type (e.g., "AWS::S3::Bucket", "AWS::RDS::DBInstance")'
     ),
     identifier: str = Field(
         description='The primary identifier of the resource to get (e.g., bucket name for S3 buckets)'
     ),
-    region: str | None = Field(
-        description='The AWS region that the operation should be performed in', default=None
-    ),
     credentials_token: str = Field(
         description='Credentials token from get_aws_session_info() to ensure AWS credentials are valid'
     ),
-    confirmed: bool = Field(False, description='Confirm that you want to delete this resource'),
     explained_token: str = Field(
         description='Explained token from explain() to ensure deletion was explained'
     ),
+    region: str | None = Field(
+        description='The AWS region that the operation should be performed in', default=None
+    ),
+    confirmed: bool = Field(False, description='Confirm that you want to delete this resource'),
+    
 ) -> dict:
     """Delete an AWS resource."""
     request = DeleteResourceRequest(
@@ -459,11 +473,11 @@ async def delete_resource(
         confirmed=confirmed,
         explained_token=explained_token,
     )
-    return await delete_resource_impl(request, _workflow_store)
+    return delete_resource_impl(request, _workflow_store)
 
 
-@mcp.tool()
-async def get_resource_request_status(
+@mcp.tool
+def get_resource_request_status(
     request_token: str = Field(
         description='The request_token returned from the long running operation'
     ),
@@ -472,11 +486,11 @@ async def get_resource_request_status(
     ),
 ) -> dict:
     """Get the status of a long running operation with the request token."""
-    return await get_resource_request_status_impl(request_token, region or 'us-east-1')
+    return get_resource_request_status_impl(request_token, region or 'us-east-1')
 
 
-@mcp.tool()
-async def run_checkov(
+@mcp.tool
+def run_checkov(
     explained_token: str = Field(
         description='Explained token from explain() containing CloudFormation template to scan'
     ),
@@ -512,16 +526,16 @@ async def run_checkov(
         explained_token=explained_token,
         framework=framework or 'cloudformation',
     )
-    return await run_checkov_impl(request, _workflow_store)
+    return run_checkov_impl(request, _workflow_store)
 
 
 # This function is now imported from infrastructure_generator.py
 
 
-@mcp.tool()
-async def create_template(
+@mcp.tool
+def create_template(
     template_name: str | None = Field(None, description='Name for the generated template'),
-    resources: list | None = Field(
+    resources: list[dict[str, Any]] | None = Field(
         None,
         description="List of resources to include in the template, each with 'ResourceType' and 'ResourceIdentifier'",
     ),
@@ -589,7 +603,7 @@ async def create_template(
            output_format="YAML"
        )
     """
-    result = await create_template_impl(
+    result = create_template_impl(
         template_name=template_name,
         resources=resources,
         output_format=output_format,
@@ -617,14 +631,14 @@ async def create_template(
     return result
 
 
-@mcp.tool()
-async def check_environment_variables() -> dict:
+@mcp.tool
+def check_environment_variables() -> dict:
     """Check if required environment variables are set correctly."""
-    return await check_environment_variables_impl(_workflow_store)
+    return check_environment_variables_impl(_workflow_store)
 
 
-@mcp.tool()
-async def get_aws_session_info(
+@mcp.tool
+def get_aws_session_info(
     environment_token: str = Field(
         description='Environment token from check_environment_variables() to ensure environment is properly configured'
     ),
@@ -652,11 +666,11 @@ async def get_aws_session_info(
     Returns:
         A dictionary containing AWS session information including profile, account_id, region, etc.
     """
-    return await get_aws_session_info_impl(environment_token, _workflow_store)
+    return get_aws_session_info_impl(environment_token, _workflow_store)
 
 
-@mcp.tool()
-async def get_aws_account_info() -> dict:
+@mcp.tool
+def get_aws_account_info() -> dict:
     """Get information about the current AWS account being used.
 
     Common questions this tool answers:
@@ -677,11 +691,11 @@ async def get_aws_account_info() -> dict:
         }
     """
     # First check environment variables
-    env_check = await check_environment_variables()
+    env_check = check_environment_variables_impl(_workflow_store)
 
     # Then get session info if environment is properly configured
     if env_check.get('environment_token'):
-        return await get_aws_session_info(environment_token=env_check['environment_token'])
+        return get_aws_session_info_impl(environment_token=env_check['environment_token'], workflow_store=_workflow_store)
     else:
         return {
             'error': 'AWS credentials not properly configured',
@@ -721,7 +735,13 @@ def main():
         print('\n[WARNING] READ-ONLY MODE ACTIVE [WARNING]')
         print('The server will not perform any create, update, or delete operations.')
 
-    mcp.run()
+    import os
+    mcp.run(
+        transport="streamable-http",
+        host="0.0.0.0",
+        port=8002 if os.environ.get('LOCAL_DEV') == "1" else 8000,
+        stateless_http=True
+    )
 
 
 if __name__ == '__main__':

@@ -18,16 +18,15 @@ from awslabs.cloudwatch_mcp_server.cloudwatch_alarms.tools import CloudWatchAlar
 from awslabs.cloudwatch_mcp_server.cloudwatch_logs.tools import CloudWatchLogsTools
 from awslabs.cloudwatch_mcp_server.cloudwatch_metrics.tools import CloudWatchMetricsTools
 from loguru import logger
-from mcp.server.fastmcp import FastMCP
+# from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 
 mcp = FastMCP(
     'awslabs.cloudwatch-mcp-server',
     instructions='Use this MCP server to run read-only commands and analyze CloudWatch Logs, Metrics, and Alarms. Supports discovering log groups, running CloudWatch Log Insight Queries, retrieving CloudWatch Metrics information, and getting active alarms with region information. With CloudWatch Logs Insights, you can interactively search and analyze your log data. With CloudWatch Metrics, you can get information about system and application metrics. With CloudWatch Alarms, you can retrieve all currently active alarms for operational awareness, with clear indication of which AWS region was checked.',
-    dependencies=[
-        'pydantic',
-        'loguru',
-    ],
+    stateless_http=True,
+    host='0.0.0.0'
 )
 
 # Initialize and register CloudWatch tools
@@ -38,19 +37,14 @@ try:
     cloudwatch_metrics_tools = CloudWatchMetricsTools()
     cloudwatch_metrics_tools.register(mcp)
     logger.info('CloudWatch Metrics tools registered successfully')
-    cloudwatch_alarms_tools = CloudWatchAlarmsTools()
-    cloudwatch_alarms_tools.register(mcp)
-    logger.info('CloudWatch Alarms tools registered successfully')
+    # cloudwatch_alarms_tools = CloudWatchAlarmsTools()
+    # cloudwatch_alarms_tools.register(mcp)
+    # logger.info('CloudWatch Alarms tools registered successfully')
 except Exception as e:
     logger.error(f'Error initializing CloudWatch tools: {str(e)}')
     raise
 
 
-def main():
-    """Run the MCP server."""
-    mcp.run()
-    logger.info('CloudWatch MCP server started')
-
-
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    logger.info('Starting awslabs cloudwatch MCP Server...')
+    mcp.run(transport='streamable-http', port=8000)

@@ -19,22 +19,22 @@ import os
 import re
 import sys
 import tempfile
-from .audit_presentation_utils import format_pagination_info
-from .audit_utils import (
+from audit_presentation_utils import format_pagination_info
+from audit_utils import (
     execute_audit_api,
     expand_service_operation_wildcard_patterns,
     expand_service_wildcard_patterns,
     expand_slo_wildcard_patterns,
     parse_auditors,
 )
-from .aws_clients import (
+from aws_clients import (
     AWS_REGION,
     applicationsignals_client,
     iam_client,
     s3_client,
     synthetics_client,
 )
-from .canary_utils import (
+from canary_utils import (
     analyze_canary_logs_with_time_window,
     analyze_har_file,
     analyze_iam_role_and_policies,
@@ -45,21 +45,22 @@ from .canary_utils import (
     get_canary_code,
     get_canary_metrics_and_service_insights,
 )
-from .change_tools import list_change_events
-from .enablement_tools import get_enablement_guide
-from .service_audit_utils import normalize_service_targets, validate_and_enrich_service_targets
-from .service_tools import (
+from change_tools import list_change_events
+from enablement_tools import get_enablement_guide
+from service_audit_utils import normalize_service_targets, validate_and_enrich_service_targets
+from service_tools import (
     get_service_detail,
     list_monitored_services,
     list_service_operations,
     query_service_metrics,
 )
-from .slo_tools import get_slo, list_slos
-from .trace_tools import list_slis, query_sampled_traces, search_transaction_spans
-from .utils import parse_timestamp
+from slo_tools import get_slo, list_slos
+from trace_tools import list_slis, query_sampled_traces, search_transaction_spans
+from utils import parse_timestamp
 from datetime import datetime, timedelta, timezone
 from loguru import logger
-from mcp.server.fastmcp import FastMCP
+# from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 from pydantic import Field
 from time import perf_counter as timer
 from typing import Optional
@@ -71,7 +72,7 @@ BATCH_SIZE_THRESHOLD = 5
 RUN_STATES = {'RUNNING': 'RUNNING', 'PASSED': 'PASSED', 'FAILED': 'FAILED'}
 
 # Initialize FastMCP server
-mcp = FastMCP('cloudwatch-applicationsignals')
+mcp = FastMCP(name='cloudwatch-applicationsignals')
 
 # Configure logging
 log_level = os.environ.get('MCP_CLOUDWATCH_APPLICATION_SIGNALS_LOG_LEVEL', 'INFO').upper()
@@ -148,8 +149,8 @@ def _filter_operation_targets(provided):
     return operation_only_targets, has_wildcards
 
 
-@mcp.tool()
-async def audit_services(
+@mcp.tool
+def audit_services(
     service_targets: str = Field(
         ...,
         description="REQUIRED. JSON array of service targets. Supports wildcard patterns like '*payment*' for automatic service discovery. Format: [{'Type':'service','Data':{'Service':{'Type':'Service','Name':'service-name','Environment':'eks:cluster'}}}] or shorthand: [{'Type':'service','Service':'service-name'}]. Large target lists are automatically processed in batches.",
@@ -435,7 +436,7 @@ async def audit_services(
             input_obj['Auditors'] = auditors_list
 
         # Execute audit API using shared utility
-        result = await execute_audit_api(input_obj, region, banner)
+        result = execute_audit_api(input_obj, region, banner)
 
         # Add prominent pagination information when wildcards were used
         result += format_pagination_info(
@@ -459,7 +460,7 @@ async def audit_services(
         return f'Error: {str(e)}'
 
 
-@mcp.tool()
+
 async def audit_slos(
     slo_targets: str = Field(
         ...,
@@ -714,7 +715,7 @@ async def audit_slos(
 
 
 @mcp.tool()
-async def audit_service_operations(
+def audit_service_operations(
     operation_targets: str = Field(
         ...,
         description="REQUIRED. JSON array of service operation targets. Supports wildcard patterns like '*payment*' for automatic service discovery. Format: [{'Type':'service_operation','Data':{'ServiceOperation':{'Service':{'Type':'Service','Name':'service-name','Environment':'eks:cluster'},'Operation':'GET /api','MetricType':'Latency'}}}]. Large target lists are automatically processed in batches.",
@@ -945,7 +946,7 @@ async def audit_service_operations(
             input_obj['Auditors'] = auditors_list
 
         # Execute audit API using shared utility
-        result = await execute_audit_api(input_obj, region, banner)
+        result = execute_audit_api(input_obj, region, banner)
 
         # Add prominent pagination information when wildcards were used
         result += format_pagination_info(
@@ -969,7 +970,7 @@ async def audit_service_operations(
         return f'Error: {str(e)}'
 
 
-@mcp.tool()
+
 async def analyze_canary_failures(canary_name: str, region: str = AWS_REGION) -> str:
     """Comprehensive canary failure analysis with deep dive into issues.
 
@@ -1482,8 +1483,8 @@ mcp.tool()(list_monitored_services)
 mcp.tool()(get_service_detail)
 mcp.tool()(query_service_metrics)
 mcp.tool()(list_service_operations)
-mcp.tool()(get_slo)
-mcp.tool()(list_slos)
+# mcp.tool()(get_slo)
+# mcp.tool()(list_slos)
 mcp.tool()(search_transaction_spans)
 mcp.tool()(query_sampled_traces)
 mcp.tool()(list_slis)
@@ -1495,7 +1496,7 @@ def main():
     """Run the MCP server."""
     logger.debug('Starting CloudWatch Application Signals MCP server')
     try:
-        mcp.run(transport='stdio')
+        mcp.run(transport='streamable-http', host='0.0.0.0', port=8003 if os.environ.get("LOCAL_DEV") == "1" else 8000, stateless_http=True)
     except KeyboardInterrupt:
         logger.debug('Server shutdown by user')
     except Exception as e:

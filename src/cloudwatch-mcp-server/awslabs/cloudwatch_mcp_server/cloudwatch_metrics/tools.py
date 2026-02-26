@@ -42,7 +42,7 @@ from awslabs.cloudwatch_mcp_server.cloudwatch_metrics.models import (
 )
 from datetime import datetime, timedelta, timezone
 from loguru import logger
-from mcp.server.fastmcp import Context
+from fastmcp import Context
 from pathlib import Path
 from pydantic import Field
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
@@ -139,7 +139,7 @@ class CloudWatchMetricsTools:
         # Register get_recommended_metric_alarms tool
         mcp.tool(name='get_recommended_metric_alarms')(self.get_recommended_metric_alarms)
 
-    async def get_metric_data(
+    def get_metric_data(
         self,
         ctx: Context,
         namespace: str,
@@ -373,7 +373,7 @@ class CloudWatchMetricsTools:
 
         except Exception as e:
             logger.error(f'Error in get_metric_data: {str(e)}')
-            await ctx.error(f'Error getting metric data: {str(e)}')
+            ctx.error(f'Error getting metric data: {str(e)}')
             raise
 
     def _prepare_time_parameters(self, start_time, end_time, target_datapoints):
@@ -591,7 +591,7 @@ class CloudWatchMetricsTools:
         dimension_filters = [f'"{dim.name}"=\'{dim.value}\'' for dim in dimensions]
         return f'WHERE {" AND ".join(dimension_filters)}'
 
-    async def get_metric_metadata(
+    def get_metric_metadata(
         self,
         ctx: Context,
         namespace: str = Field(
@@ -659,7 +659,7 @@ class CloudWatchMetricsTools:
 
         except Exception as e:
             logger.error(f'Error in get_metric_metadata: {str(e)}')
-            await ctx.error(f'Error getting metric metadata: {str(e)}')
+            ctx.error(f'Error getting metric metadata: {str(e)}')
             raise
 
     async def get_recommended_metric_alarms(
@@ -1034,7 +1034,7 @@ class CloudWatchMetricsTools:
 
         return MetricData(period_seconds=period_seconds, timestamps=timestamps, values=values)
 
-    async def analyze_metric(
+    def analyze_metric(
         self,
         ctx: Context,
         namespace: str = Field(
@@ -1123,7 +1123,7 @@ class CloudWatchMetricsTools:
             end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(minutes=analysis_period_minutes)
 
-            metric_data_response = await self.get_metric_data(
+            metric_data_response = self.get_metric_data(
                 ctx=ctx,
                 namespace=namespace,
                 metric_name=metric_name,
@@ -1161,5 +1161,5 @@ class CloudWatchMetricsTools:
             return analysis_result
         except Exception as e:
             logger.error(f'Error in analyze_metric: {str(e)}')
-            await ctx.error(f'Error encountered when analyzing metric: {str(e)}')
+            ctx.error(f'Error encountered when analyzing metric: {str(e)}')
             raise

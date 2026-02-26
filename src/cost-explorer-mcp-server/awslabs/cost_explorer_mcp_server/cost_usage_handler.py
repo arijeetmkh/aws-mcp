@@ -48,8 +48,7 @@ logger.add(sys.stderr, level=os.getenv('FASTMCP_LOG_LEVEL', 'WARNING'))
 COST_EXPLORER_END_DATE_OFFSET = 1  # Offset to ensure end date is inclusive
 
 
-async def get_cost_and_usage(
-    ctx: Context,
+def get_cost_and_usage(
     date_range: DateRange,
     granularity: str = Field(
         'MONTHLY',
@@ -152,7 +151,6 @@ async def get_cost_and_usage(
             }
 
     Args:
-        ctx: MCP context
         date_range: The billing period start and end dates in YYYY-MM-DD format (end date is inclusive)
         granularity: The granularity at which cost data is aggregated (DAILY, MONTHLY, HOURLY)
         group_by: Either a dictionary with Type and Key, or simply a string key to group by

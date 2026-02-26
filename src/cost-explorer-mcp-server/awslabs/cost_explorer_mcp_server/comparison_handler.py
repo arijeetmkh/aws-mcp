@@ -163,8 +163,7 @@ def _build_api_params(
     return params
 
 
-async def get_cost_and_usage_comparisons(
-    ctx: Context,
+def get_cost_and_usage_comparisons(
     baseline_date_range: DateRange,
     comparison_date_range: DateRange,
     metric_for_comparison: str = Field(
@@ -216,7 +215,6 @@ async def get_cost_and_usage_comparisons(
         )
 
     Args:
-        ctx: MCP context
         baseline_date_range: The reference period for comparison (exactly one month)
         comparison_date_range: The comparison period (exactly one month)
         metric_for_comparison: Cost metric to compare (UnblendedCost, BlendedCost, etc.)
@@ -403,8 +401,7 @@ async def get_cost_and_usage_comparisons(
         return {'error': f'Error generating cost comparison: {str(e)}'}
 
 
-async def get_cost_comparison_drivers(
-    ctx: Context,
+def get_cost_comparison_drivers(
     baseline_date_range: DateRange,
     comparison_date_range: DateRange,
     metric_for_comparison: str = Field(
@@ -487,7 +484,6 @@ async def get_cost_comparison_drivers(
         )
 
     Args:
-        ctx: MCP context
         baseline_date_range: The reference period for comparison (exactly one month)
         comparison_date_range: The comparison period (exactly one month)
         metric_for_comparison: Cost metric to analyze drivers for (UnblendedCost, BlendedCost, etc.)

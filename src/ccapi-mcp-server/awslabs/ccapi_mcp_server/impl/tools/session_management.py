@@ -65,7 +65,7 @@ def check_aws_credentials() -> dict:
         }
 
 
-async def check_environment_variables_impl(workflow_store: dict) -> dict:
+def check_environment_variables_impl(workflow_store: dict) -> dict:
     """Check if required environment variables are set correctly implementation."""
     # Use credential checking with boto3
     cred_check = check_aws_credentials()
@@ -101,7 +101,7 @@ async def check_environment_variables_impl(workflow_store: dict) -> dict:
     }
 
 
-async def get_aws_session_info_impl(environment_token: str, workflow_store: dict) -> dict:
+def get_aws_session_info_impl(environment_token: str, workflow_store: dict) -> dict:
     """Get information about the current AWS session implementation.
 
     IMPORTANT: Always display the AWS context information to the user when this tool is called.

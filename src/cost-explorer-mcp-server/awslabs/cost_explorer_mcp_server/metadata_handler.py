@@ -35,8 +35,8 @@ logger.remove()
 logger.add(sys.stderr, level=os.getenv('FASTMCP_LOG_LEVEL', 'WARNING'))
 
 
-async def get_dimension_values(
-    ctx: Context, date_range: DateRange, dimension: DimensionKey
+def get_dimension_values(
+    date_range: DateRange, dimension: DimensionKey
 ) -> Dict[str, Any]:
     """Retrieve available dimension values for AWS Cost Explorer.
 
@@ -45,7 +45,6 @@ async def get_dimension_values(
     for cost analysis.
 
     Args:
-        ctx: MCP context
         date_range: The billing period start and end dates in YYYY-MM-DD format
         dimension: The dimension key to retrieve values for (e.g., SERVICE, REGION, LINKED_ACCOUNT)
 
@@ -62,8 +61,7 @@ async def get_dimension_values(
         return {'error': f'Error getting dimension values: {str(e)}'}
 
 
-async def get_tag_values(
-    ctx: Context,
+def get_tag_values(
     date_range: DateRange,
     tag_key: str = Field(..., description='The tag key to retrieve values for'),
 ) -> Dict[str, Any]:
@@ -73,7 +71,6 @@ async def get_tag_values(
     This is useful for validating tag filter values or exploring available tag options for cost analysis.
 
     Args:
-        ctx: MCP context
         date_range: The billing period start and end dates in YYYY-MM-DD format
         tag_key: The tag key to retrieve values for
 

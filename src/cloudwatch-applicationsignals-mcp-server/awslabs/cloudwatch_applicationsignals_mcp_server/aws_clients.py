@@ -16,7 +16,7 @@
 
 import boto3
 import os
-from . import __version__
+from __init__ import __version__
 from botocore.config import Config
 from loguru import logger
 

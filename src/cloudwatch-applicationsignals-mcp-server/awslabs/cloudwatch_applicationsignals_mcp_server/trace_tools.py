@@ -14,11 +14,11 @@
 
 """CloudWatch Application Signals MCP Server - Trace and logging tools."""
 
-import asyncio
+import time
 import json
-from .aws_clients import applicationsignals_client, logs_client, xray_client
-from .sli_report_client import AWSConfig, SLIReportClient
-from .utils import remove_null_values
+from aws_clients import applicationsignals_client, logs_client, xray_client
+from sli_report_client import AWSConfig, SLIReportClient
+from utils import remove_null_values
 from datetime import datetime, timedelta, timezone
 from loguru import logger
 from pydantic import Field
@@ -115,7 +115,7 @@ def check_transaction_search_enabled(region: str = 'us-east-1') -> tuple[bool, s
         return False, 'Unknown', 'Error'
 
 
-async def search_transaction_spans(
+def search_transaction_spans(
     log_group_name: str = Field(
         default='',
         description='CloudWatch log group name (defaults to "aws/spans" if not provided)',
@@ -310,7 +310,7 @@ async def search_transaction_spans(
                     'code_level_attributes_status': code_level_status,
                 }
 
-            await asyncio.sleep(1)
+            time.sleep(1)
 
         elapsed_time = timer() - start_time_perf
         msg = f'Query {query_id} did not complete within {max_timeout} seconds. Use get_query_results with the returned queryId to try again to retrieve query results.'
@@ -326,7 +326,7 @@ async def search_transaction_spans(
         raise
 
 
-async def query_sampled_traces(
+def query_sampled_traces(
     start_time: Optional[str] = Field(
         default=None,
         description='Start time in ISO format (e.g., "2024-01-01T00:00:00Z"). Defaults to 3 hours ago',
@@ -420,7 +420,7 @@ async def query_sampled_traces(
 
     # Use AWS_REGION environment variable if region not provided
     if not region:
-        from .aws_clients import AWS_REGION
+        from aws_clients import AWS_REGION
 
         region = AWS_REGION
 
@@ -604,7 +604,7 @@ async def query_sampled_traces(
         return json.dumps({'error': str(e)}, indent=2)
 
 
-async def list_slis(
+def list_slis(
     hours: int = Field(
         default=24,
         description='Number of hours to look back (default 24, typically use 24 for daily checks)',

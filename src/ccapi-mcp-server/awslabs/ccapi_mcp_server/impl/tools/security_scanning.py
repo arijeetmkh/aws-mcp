@@ -65,7 +65,7 @@ async def run_security_analysis(resource_type: str, properties: dict) -> dict:
     return {'passed': True, 'message': 'Security analysis passed'}
 
 
-async def run_checkov_impl(request: RunCheckovRequest, workflow_store: dict) -> dict:
+def run_checkov_impl(request: RunCheckovRequest, workflow_store: dict) -> dict:
     """Run Checkov security and compliance scanner on server-stored CloudFormation template implementation."""
     # Check if Checkov is installed
     checkov_status = _check_checkov_installed()

@@ -43,7 +43,6 @@ logger.add(sys.stderr, level=os.getenv('FASTMCP_LOG_LEVEL', 'WARNING'))
 
 
 async def get_cost_forecast(
-    ctx: Context,
     date_range: DateRange,
     granularity: str = Field(
         'MONTHLY',
@@ -95,7 +94,6 @@ async def get_cost_forecast(
         )
 
     Args:
-        ctx: MCP context
         date_range: The forecast period dates in YYYY-MM-DD format (start_date <= today, end_date > today)
         granularity: The granularity at which forecast data is aggregated (DAILY, MONTHLY)
         filter_expression: Filter criteria as a Python dictionary

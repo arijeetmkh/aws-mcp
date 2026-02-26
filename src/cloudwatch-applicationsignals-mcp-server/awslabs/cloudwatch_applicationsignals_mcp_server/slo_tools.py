@@ -15,7 +15,7 @@
 """CloudWatch Application Signals MCP Server - SLO-related tools."""
 
 import json
-from .aws_clients import applicationsignals_client
+from aws_clients import applicationsignals_client
 from botocore.exceptions import ClientError
 from loguru import logger
 from pydantic import Field

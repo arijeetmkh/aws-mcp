@@ -76,7 +76,7 @@ def _validate_token_chain(
     workflow_store[security_scan_token]['parent_token'] = explained_token
 
 
-async def create_resource_impl(request: CreateResourceRequest, workflow_store: dict) -> dict:
+def create_resource_impl(request: CreateResourceRequest, workflow_store: dict) -> dict:
     """Create an AWS resource implementation."""
     validate_resource_type(request.resource_type)
 
@@ -141,7 +141,7 @@ async def create_resource_impl(request: CreateResourceRequest, workflow_store: d
     return result
 
 
-async def update_resource_impl(request: UpdateResourceRequest, workflow_store: dict) -> dict:
+def update_resource_impl(request: UpdateResourceRequest, workflow_store: dict) -> dict:
     """Update an AWS resource implementation."""
     validate_resource_type(request.resource_type)
     validate_identifier(request.identifier)
@@ -212,7 +212,7 @@ async def update_resource_impl(request: UpdateResourceRequest, workflow_store: d
     return result
 
 
-async def delete_resource_impl(request: DeleteResourceRequest, workflow_store: dict) -> dict:
+def delete_resource_impl(request: DeleteResourceRequest, workflow_store: dict) -> dict:
     """Delete an AWS resource implementation."""
     validate_resource_type(request.resource_type)
     validate_identifier(request.identifier)
@@ -262,7 +262,7 @@ async def delete_resource_impl(request: DeleteResourceRequest, workflow_store: d
     return progress_event(response['ProgressEvent'], None)
 
 
-async def get_resource_impl(
+def get_resource_impl(
     request: GetResourceRequest, workflow_store: dict | None = None
 ) -> dict:
     """Get details of a specific AWS resource implementation."""
@@ -305,9 +305,9 @@ async def get_resource_impl(
             security_scan_token = None
             try:
                 # Get credentials token first
-                env_check = await check_environment_variables_impl(workflow_store)
+                env_check = check_environment_variables_impl(workflow_store)
                 env_token = env_check['environment_token']
-                session_info = await get_aws_session_info_impl(env_token, workflow_store)
+                session_info = get_aws_session_info_impl(env_token, workflow_store)
                 creds_token = session_info['credentials_token']
 
                 # Use existing security analysis workflow
@@ -324,7 +324,7 @@ async def get_resource_impl(
                     credentials_token=creds_token or '',
                     region=request.region,
                 )
-                generated_code = await generate_infrastructure_code_impl_wrapper(
+                generated_code = generate_infrastructure_code_impl_wrapper(
                     gen_request, workflow_store
                 )
                 gen_token = generated_code['generated_code_token']
@@ -334,13 +334,13 @@ async def get_resource_impl(
                 explain_request = ExplainRequest(
                     generated_code_token=gen_token or '', content=None
                 )
-                explained = await explain_impl(explain_request, workflow_store)
+                explained = explain_impl(explain_request, workflow_store)
                 explained_token = explained['explained_token']
 
                 from awslabs.ccapi_mcp_server.models.models import RunCheckovRequest
 
                 checkov_request = RunCheckovRequest(explained_token=explained_token)
-                security_scan = await run_checkov_impl(checkov_request, workflow_store)
+                security_scan = run_checkov_impl(checkov_request, workflow_store)
                 security_scan_token = security_scan.get('security_scan_token')
                 resource_info['security_analysis'] = security_scan
             except Exception as e:
@@ -364,7 +364,7 @@ async def get_resource_impl(
         raise handle_aws_api_error(e)
 
 
-async def get_resource_request_status_impl(request_token: str, region: str | None = None) -> dict:
+def get_resource_request_status_impl(request_token: str, region: str | None = None) -> dict:
     """Get the status of a long running operation implementation."""
     if not request_token:
         raise ClientError('Please provide a request token to track the request')
